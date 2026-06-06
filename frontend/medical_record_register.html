@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>진료기록 등록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">진료기록 등록</div>
+      <div class="menu">
+        <a href="hospital_main.html">병원 메인</a>
+        <a href="medical_records.html">진료기록 조회</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">진료기록 등록</div>
+    <div class="page-desc">반려동물의 진료 내용을 입력합니다.</div>
+
+    <div class="card auth-card large" style="max-width:700px; margin:0 auto;">
+      <form id="form">
+        <div class="input-group">
+          <label>펫 ID</label>
+          <input type="number" id="pet_id" required>
+        </div>
+        <div class="input-group">
+          <label>병원 ID</label>
+          <input type="number" id="hospital_id" required>
+        </div>
+        <div class="input-group">
+          <label>진료일</label>
+          <input type="date" id="visit_date" required>
+        </div>
+        <div class="input-group">
+          <label>진단명</label>
+          <input type="text" id="diagnosis" required>
+        </div>
+        <div class="input-group">
+          <label>치료내용</label>
+          <textarea id="treatment" rows="4"></textarea>
+        </div>
+        <div class="input-group">
+          <label>비고</label>
+          <textarea id="note" rows="3"></textarea>
+        </div>
+        <button type="submit" class="btn btn-success">저장</button>
+        <div id="status" style="margin-top:14px; text-align:center;"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet_id").value = initPetId;
+    // 병원 계정으로 로그인했다면 본인 hospital ID 자동
+    if (getAuthRole() === "hospital") {
+      document.getElementById("hospital_id").value = getCurrentUserId() || "";
+    }
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = {
+        pet_id: Number(document.getElementById("pet_id").value),
+        hospital_id: Number(document.getElementById("hospital_id").value),
+        visit_date: document.getElementById("visit_date").value,
+        diagnosis: document.getElementById("diagnosis").value.trim(),
+        treatment: document.getElementById("treatment").value.trim() || null,
+        note: document.getElementById("note").value.trim() || null,
+      };
+      postJson(`${API_BASE}/medical-records/`, payload, document.getElementById("status"), () => {
+        setTimeout(() => goPage(`medical_records.html?pet_id=${payload.pet_id}`), 600);
+      });
+    });
+  </script>
+</body>
+</html>

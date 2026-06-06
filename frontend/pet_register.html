@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>반려동물 등록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">반려동물 등록</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="pet_list.html">내 반려동물 목록</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">반려동물 등록</div>
+    <div class="page-desc">반려동물의 기본 정보를 입력하세요.</div>
+
+    <div class="card auth-card large" style="max-width: 700px; margin: 0 auto;">
+      <form id="pet-form">
+        <div class="input-group">
+          <label>이름</label>
+          <input type="text" id="name" placeholder="예) 초코" required>
+        </div>
+
+        <div class="input-group">
+          <label>종</label>
+          <select id="species" required>
+            <option value="강아지">강아지</option>
+            <option value="고양이">고양이</option>
+            <option value="햄스터">햄스터</option>
+            <option value="토끼">토끼</option>
+            <option value="조류">조류</option>
+            <option value="파충류">파충류</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>품종</label>
+          <input type="text" id="breed" placeholder="예) 말티즈, 페르시안">
+        </div>
+
+        <div class="input-group">
+          <label>생년월일</label>
+          <input type="date" id="birth_date">
+        </div>
+
+        <div class="input-group">
+          <label>성별</label>
+          <select id="gender">
+            <option value="">선택안함</option>
+            <option value="수컷">수컷</option>
+            <option value="암컷">암컷</option>
+            <option value="중성화수">중성화 수컷</option>
+            <option value="중성화암">중성화 암컷</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>체중 (kg)</label>
+          <input type="text" id="weight" placeholder="예) 3.5">
+        </div>
+
+        <div class="input-group">
+          <label>프로필 사진</label>
+          <input type="file" id="photo" accept="image/*">
+          <div id="photo-status" style="margin-top:8px; color:#666; font-size:13px;"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">등록하기</button>
+        <div id="status" style="margin-top:14px; text-align:center;"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("user")) {}
+    let uploadedPhotoPath = null;
+
+    document.getElementById("photo").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById("photo-status");
+      statusEl.textContent = "사진 업로드 중...";
+      try {
+        const result = await uploadFile(`${API_BASE}/uploads/pet-photo`, file);
+        uploadedPhotoPath = result.file_path;
+        statusEl.innerHTML = `<span style="color:#106b40;">업로드 완료 (${(result.size / 1024).toFixed(1)}KB)</span>`;
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:#c0392b;">업로드 실패: ${escapeHtml(err.message)}</span>`;
+      }
+    });
+
+    document.getElementById("pet-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ownerId = getCurrentUserId();
+      if (!ownerId) {
+        document.getElementById("status").innerHTML =
+          '<span style="color:#c0392b;">로그인 정보가 없습니다. 다시 로그인해주세요.</span>';
+        return;
+      }
+      const payload = {
+        owner_id: ownerId,
+        name: document.getElementById("name").value.trim(),
+        species: document.getElementById("species").value,
+        breed: document.getElementById("breed").value.trim() || null,
+        birth_date: document.getElementById("birth_date").value || null,
+        gender: document.getElementById("gender").value || null,
+        weight: document.getElementById("weight").value.trim() || null,
+        photo_path: uploadedPhotoPath,
+      };
+      postJson(`${API_BASE}/pets/`, payload, document.getElementById("status"), () => {
+        setTimeout(() => goPage("pet_list.html"), 800);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 질병 예측</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: white;
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+    }
+    .panel h3 { margin-bottom: 14px; }
+    .tab-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      background: #eef2f8;
+      text-align: center;
+      cursor: pointer;
+      font-weight: bold;
+      color: #555;
+    }
+    .tab.active { background: #4f7cff; color: white; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    textarea { min-height: 100px; resize: vertical; }
+    .chip {
+      display: inline-block;
+      padding: 6px 12px;
+      background: #eef2f8;
+      border-radius: 999px;
+      font-size: 13px;
+      margin: 4px 4px 0 0;
+    }
+    .disease-card {
+      border: 1px solid #e8edf4;
+      border-left: 4px solid #4f7cff;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .disease-card.high { border-left-color: #e74c3c; }
+    .disease-card.mid { border-left-color: #f39c12; }
+    .disease-card.low { border-left-color: #1fa971; }
+    .disease-card h4 { margin-bottom: 6px; font-size: 16px; }
+    .reasons { color: #666; font-size: 13px; }
+    .score-tag {
+      float: right;
+      background: #eef2f8;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #555;
+    }
+    .advice-box {
+      background: #fff8e7;
+      border: 1px solid #ffe3a3;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-top: 14px;
+      color: #7a5a00;
+    }
+    .advice-box ul { padding-left: 18px; margin-top: 6px; }
+    .loading { color: #4f7cff; font-weight: bold; }
+    .error { color: #c0392b; font-weight: bold; }
+    .meta { color: #666; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">펫 메디 헬스케어 · AI 질병 예측</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="index.html">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">AI 질병 예측</div>
+    <div class="page-desc">
+      품종, 나이, 진료기록을 기반으로 우리 아이에게 발생 가능성 있는 질환을 알려줍니다.
+      참고용이며 정확한 진단은 동물병원 진료로 갈음하세요.
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h3>1. 입력</h3>
+
+        <div class="tab-row">
+          <div class="tab active" data-tab="pet">등록된 펫</div>
+          <div class="tab" data-tab="manual">직접 입력</div>
+        </div>
+
+        <!-- 등록된 펫으로 예측 -->
+        <div class="tab-panel active" id="tab-pet">
+          <div class="input-group">
+            <label>펫 ID</label>
+            <input type="number" id="pet-id" placeholder="예) 1">
+            <div class="meta" style="margin-top:6px;">
+              펫 목록 페이지(/pets/owner/{owner_id})에서 ID 확인 가능
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-predict-pet">예측 실행</button>
+        </div>
+
+        <!-- 직접 입력 -->
+        <div class="tab-panel" id="tab-manual">
+          <div class="input-group">
+            <label>종</label>
+            <select id="species">
+              <option value="강아지">강아지</option>
+              <option value="고양이">고양이</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>품종</label>
+            <input type="text" id="breed" placeholder="예) 말티즈, 페르시안, 푸들 등">
+          </div>
+          <div class="input-group">
+            <label>나이 (년)</label>
+            <input type="number" id="age-years" step="0.1" placeholder="예) 5.5">
+          </div>
+          <div class="input-group">
+            <label>최근 진료기록 / 증상 메모 (선택)</label>
+            <textarea id="record-text" placeholder="예) 작년에 슬개골 탈구 2기 진단, 최근 기침을 자주 함"></textarea>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-predict-manual">예측 실행</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>2. 예측 결과</h3>
+        <div id="summary"></div>
+        <div id="diseases"></div>
+        <div id="advice"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8001/api/v1";
+    const $ = (id) => document.getElementById(id);
+
+    // 탭 전환
+    document.querySelectorAll(".tab").forEach((el) => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        el.classList.add("active");
+        $(`tab-${el.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    $("btn-predict-pet").addEventListener("click", async () => {
+      const petId = ($("pet-id").value || "").trim();
+      if (!petId) {
+        showError("펫 ID를 입력해주세요.");
+        return;
+      }
+      setLoading();
+      try {
+        const res = await fetch(`${API_BASE}/disease-prediction/pet/${petId}`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        renderResult({
+          subject: petInfoText(data.pet),
+          recordCount: data.record_count_used,
+          prediction: data.prediction,
+        });
+      } catch (e) {
+        showError(`예측 실패: ${e.message}`);
+      }
+    });
+
+    $("btn-predict-manual").addEventListener("click", async () => {
+      const species = $("species").value;
+      const breed = $("breed").value.trim();
+      const age = parseFloat($("age-years").value);
+      const recordText = $("record-text").value.trim();
+      setLoading();
+      try {
+        const res = await fetch(`${API_BASE}/disease-prediction/manual`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            species,
+            breed: breed || null,
+            age_years: isNaN(age) ? null : age,
+            record_text: recordText,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        renderResult({
+          subject: `${species} · ${breed || "(품종 미지정)"} · ${
+            isNaN(age) ? "나이 미지정" : age + "세"
+          }`,
+          recordCount: null,
+          prediction: data.prediction,
+        });
+      } catch (e) {
+        showError(`예측 실패: ${e.message}`);
+      }
+    });
+
+    function petInfoText(pet) {
+      const age = pet.age_years != null ? `${pet.age_years}세` : "나이 미지정";
+      return `${pet.name} · ${pet.species} · ${pet.breed || "(품종 미지정)"} · ${age}`;
+    }
+
+    function setLoading() {
+      $("summary").innerHTML = '<div class="loading">예측 중...</div>';
+      $("diseases").innerHTML = "";
+      $("advice").innerHTML = "";
+    }
+
+    function showError(msg) {
+      $("summary").innerHTML = `<div class="error">${escapeHtml(msg)}</div>`;
+      $("diseases").innerHTML = "";
+      $("advice").innerHTML = "";
+    }
+
+    function riskClass(score) {
+      if (score >= 7) return "high";
+      if (score >= 4) return "mid";
+      return "low";
+    }
+
+    function renderResult({ subject, recordCount, prediction }) {
+      const meta = [
+        prediction.age_group_label || null,
+        prediction.breed_standard ? `품종 매칭: ${prediction.breed_standard}` : null,
+        recordCount != null ? `진료기록 ${recordCount}건 반영` : null,
+      ].filter(Boolean).join(" · ");
+
+      $("summary").innerHTML = `
+        <div style="font-weight:bold; font-size:16px; margin-bottom:4px;">
+          ${escapeHtml(subject)}
+        </div>
+        <div class="meta" style="margin-bottom:14px;">${escapeHtml(meta)}</div>
+      `;
+
+      const diseases = prediction.diseases || [];
+      if (diseases.length === 0) {
+        $("diseases").innerHTML = '<div class="meta">매칭된 룰이 없어 예측 결과가 없습니다.</div>';
+      } else {
+        $("diseases").innerHTML = diseases.map((d) => `
+          <div class="disease-card ${riskClass(d.score)}">
+            <span class="score-tag">위험도 점수 ${d.score}</span>
+            <h4>${escapeHtml(d.name)}</h4>
+            <div class="reasons">근거: ${d.reasons.map(escapeHtml).join(" · ")}</div>
+          </div>
+        `).join("");
+      }
+
+      const advice = prediction.advice || [];
+      if (advice.length > 0) {
+        $("advice").innerHTML = `
+          <div class="advice-box">
+            <b>관리 팁</b>
+            <ul>${advice.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
+          </div>
+        `;
+      }
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+  </script>
+</body>
+</html>

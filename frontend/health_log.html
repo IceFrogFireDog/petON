@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>건강기록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">건강기록</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">건강기록 입력</div>
+    <div class="page-desc">체중·산책·식이 데이터를 기록하고 이력을 조회합니다.</div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px;">
+      <div class="card auth-card large" style="max-width:none;">
+        <h3 style="margin-bottom:14px;">새 기록 입력</h3>
+        <form id="form">
+          <div class="input-group">
+            <label>펫 ID</label>
+            <input type="number" id="pet_id" required>
+          </div>
+          <div class="input-group">
+            <label>기록일</label>
+            <input type="date" id="log_date" required>
+          </div>
+          <div class="input-group">
+            <label>체중</label>
+            <input type="text" id="weight" placeholder="예: 4.5kg">
+          </div>
+          <div class="input-group">
+            <label>산책 시간</label>
+            <input type="text" id="walk_time" placeholder="예: 30분">
+          </div>
+          <div class="input-group">
+            <label>사료 섭취량</label>
+            <input type="text" id="food_amount" placeholder="예: 100g">
+          </div>
+          <div class="input-group">
+            <label>메모</label>
+            <textarea id="memo" rows="4"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">저장</button>
+          <div id="status" style="margin-top:14px; text-align:center;"></div>
+        </form>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:14px;">기록 이력</h3>
+        <button class="btn btn-light" id="btn-load" style="max-width:200px; margin-bottom:14px;">새로고침</button>
+        <div id="list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("user")) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet_id").value = initPetId;
+    document.getElementById("log_date").value = new Date().toISOString().slice(0, 10);
+
+    async function loadList() {
+      const petId = document.getElementById("pet_id").value;
+      const el = document.getElementById("list");
+      if (!petId) {
+        el.innerHTML = '<div style="color:#666;">펫 ID를 입력하세요.</div>';
+        return;
+      }
+      el.innerHTML = '<div style="color:#4f7cff;">불러오는 중...</div>';
+      try {
+        const rows = await getJson(`${API_BASE}/health-logs/pet/${petId}`);
+        if (rows.length === 0) {
+          el.innerHTML = '<div style="color:#666;">기록 없음</div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>일자</th><th>체중</th><th>산책</th><th>사료</th><th>메모</th></tr></thead>
+              <tbody>
+                ${rows.map((r) => `<tr>
+                  <td>${formatDate(r.log_date)}</td>
+                  <td>${escapeHtml(r.weight || "-")}</td>
+                  <td>${escapeHtml(r.walk_time || "-")}</td>
+                  <td>${escapeHtml(r.food_amount || "-")}</td>
+                  <td>${escapeHtml(r.memo || "-")}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        el.innerHTML = `<div style="color:#c0392b;">실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+    document.getElementById("btn-load").addEventListener("click", loadList);
+    if (initPetId) loadList();
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = {
+        pet_id: Number(document.getElementById("pet_id").value),
+        log_date: document.getElementById("log_date").value,
+        weight: document.getElementById("weight").value.trim() || null,
+        walk_time: document.getElementById("walk_time").value.trim() || null,
+        food_amount: document.getElementById("food_amount").value.trim() || null,
+        memo: document.getElementById("memo").value.trim() || null,
+      };
+      postJson(`${API_BASE}/health-logs/`, payload, document.getElementById("status"), () => {
+        loadList();
+      });
+    });
+  </script>
+</body>
+</html>

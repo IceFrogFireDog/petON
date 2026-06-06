@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>의료기록 상세</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">의료기록 상세</div>
+      <div class="menu">
+        <a href="hospital_main.html">병원 메인</a>
+        <a href="patient_search.html">환자 검색</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">반려동물 통합 의료기록</div>
+    <div class="page-desc">진료기록 + 예방접종 + 처방전 + 건강기록을 한 번에 조회합니다.</div>
+
+    <div class="input-group" style="max-width:300px;">
+      <label>펫 ID</label>
+      <input type="number" id="pet-id">
+      <button class="btn btn-primary" id="btn-load" style="margin-top:10px;">조회</button>
+    </div>
+
+    <div id="content" style="margin-top:24px;"></div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet-id").value = initPetId;
+
+    async function load() {
+      const petId = document.getElementById("pet-id").value;
+      if (!petId) return;
+      const el = document.getElementById("content");
+      el.innerHTML = '<div style="color:#4f7cff;">불러오는 중...</div>';
+      try {
+        const [mrs, vacs, pres, hls] = await Promise.all([
+          getJson(`${API_BASE}/medical-records/pet/${petId}`),
+          getJson(`${API_BASE}/vaccinations/pet/${petId}`),
+          getJson(`${API_BASE}/prescriptions/pet/${petId}`),
+          getJson(`${API_BASE}/health-logs/pet/${petId}`),
+        ]);
+        el.innerHTML = `
+          <h3 style="margin-bottom:10px;">진료기록 (${mrs.length})</h3>
+          ${section(mrs, ["visit_date", "diagnosis", "treatment", "note"], ["진료일","진단명","치료","비고"])}
+          <h3 style="margin:24px 0 10px;">예방접종 (${vacs.length})</h3>
+          ${section(vacs, ["vaccination_date", "vaccine_name", "next_due_date", "note"], ["접종일","백신명","다음일정","비고"])}
+          <h3 style="margin:24px 0 10px;">처방전 (${pres.length})</h3>
+          ${section(pres, ["prescribed_date", "medicine_name", "dosage", "duration", "file_path"], ["처방일","약명","용량","기간","파일"])}
+          <h3 style="margin:24px 0 10px;">건강기록 (${hls.length})</h3>
+          ${section(hls, ["log_date", "weight", "walk_time", "food_amount", "memo"], ["일자","체중","산책","사료","메모"])}
+        `;
+      } catch (e) {
+        el.innerHTML = `<div style="color:#c0392b;">실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+    function section(rows, keys, headers) {
+      if (!rows || rows.length === 0) return '<div style="color:#666;">기록 없음</div>';
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+            <tbody>
+              ${rows.map((r) => `<tr>${keys.map((k) => {
+                let v = r[k];
+                if (k.endsWith("_date") || k === "log_date") v = formatDate(v);
+                if (k === "file_path" && v) {
+                  v = `<a href="${BACKEND_ORIGIN}${v}" target="_blank">파일</a>`;
+                  return `<td>${v}</td>`;
+                }
+                return `<td>${escapeHtml(v != null ? String(v) : "-")}</td>`;
+              }).join("")}</tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    document.getElementById("btn-load").addEventListener("click", load);
+    if (initPetId) load();
+  </script>
+</body>
+</html>

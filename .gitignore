@@ -1,0 +1,52 @@
+# ─── 환경변수 / 비밀 ───
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# ─── Python ───
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ─── 가상환경 ───
+venv/
+.venv/
+env/
+
+# ─── 업로드된 사용자 파일 (배포 시 별도 스토리지) ───
+backend/app/uploads/*
+!backend/app/uploads/.gitkeep
+
+# ─── EasyOCR 모델 캐시 (~100MB) ───
+~/.EasyOCR/
+.EasyOCR/
+
+# ─── IDE / OS ───
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ─── Claude Code / AI 어시스턴트 로컬 설정 ───
+.claude/
+.cursor/
+.aider*
+
+# ─── 개인 작업 파일 ───
+*.local.json
+notes/
+TODO.local.md
+
+# ─── DB 덤프 ───
+*.sql.bak
+*.dump

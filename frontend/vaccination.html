@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>예방접종 일정</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">예방접종 일정</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="vaccination_register.html">등록</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">예방접종 일정 확인</div>
+    <div class="page-desc">접종 이력과 다음 예방접종 일정을 확인합니다.</div>
+
+    <div class="input-group" style="max-width:300px;">
+      <label>펫 ID</label>
+      <input type="number" id="pet-id">
+      <button class="btn btn-primary" id="btn-load" style="margin-top:10px;">조회</button>
+    </div>
+
+    <div id="list" style="margin-top:20px;"></div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet-id").value = initPetId;
+
+    async function load() {
+      const petId = document.getElementById("pet-id").value;
+      if (!petId) return;
+      const el = document.getElementById("list");
+      el.innerHTML = '<div style="color:#4f7cff;">불러오는 중...</div>';
+      try {
+        const rows = await getJson(`${API_BASE}/vaccinations/pet/${petId}`);
+        if (rows.length === 0) {
+          el.innerHTML = '<div style="color:#666;">등록된 예방접종 기록이 없습니다.</div>';
+          return;
+        }
+        const today = new Date();
+        el.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>백신명</th><th>접종일</th><th>다음 일정</th><th>상태</th><th>비고</th></tr></thead>
+              <tbody>
+                ${rows.map((r) => {
+                  let status = "-";
+                  if (r.next_due_date) {
+                    const due = new Date(r.next_due_date);
+                    status = due < today
+                      ? '<span style="color:#c0392b;">지남</span>'
+                      : '<span style="color:#1fa971;">예정</span>';
+                  }
+                  return `<tr>
+                    <td>${escapeHtml(r.vaccine_name)}</td>
+                    <td>${formatDate(r.vaccination_date)}</td>
+                    <td>${formatDate(r.next_due_date)}</td>
+                    <td>${status}</td>
+                    <td>${escapeHtml(r.note || "-")}</td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        el.innerHTML = `<div style="color:#c0392b;">실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+    document.getElementById("btn-load").addEventListener("click", load);
+    if (initPetId) load();
+  </script>
+</body>
+</html>

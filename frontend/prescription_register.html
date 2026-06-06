@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>처방전 등록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">처방전 등록</div>
+      <div class="menu">
+        <a href="hospital_main.html">병원 메인</a>
+        <a href="prescription.html">처방전 조회</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">처방전 등록</div>
+    <div class="page-desc">처방 내용을 입력하고 파일을 첨부합니다.</div>
+
+    <div class="card auth-card large" style="max-width:700px; margin:0 auto;">
+      <form id="form">
+        <div class="input-group">
+          <label>펫 ID</label>
+          <input type="number" id="pet_id" required>
+        </div>
+        <div class="input-group">
+          <label>병원 ID</label>
+          <input type="number" id="hospital_id" required>
+        </div>
+        <div class="input-group">
+          <label>처방일</label>
+          <input type="date" id="prescribed_date" required>
+        </div>
+        <div class="input-group">
+          <label>약 이름</label>
+          <input type="text" id="medicine_name" required>
+        </div>
+        <div class="input-group">
+          <label>용량</label>
+          <input type="text" id="dosage" placeholder="예) 1정">
+        </div>
+        <div class="input-group">
+          <label>복용 횟수</label>
+          <input type="text" id="frequency" placeholder="예) 하루 2회">
+        </div>
+        <div class="input-group">
+          <label>복용 기간</label>
+          <input type="text" id="duration" placeholder="예) 5일">
+        </div>
+        <div class="input-group">
+          <label>복용 방법 / 설명</label>
+          <textarea id="instruction" rows="3"></textarea>
+        </div>
+        <div class="input-group">
+          <label>처방전 파일 (PDF/이미지)</label>
+          <input type="file" id="file" accept="image/*,application/pdf">
+          <div id="file-status" style="margin-top:8px; color:#666; font-size:13px;"></div>
+        </div>
+        <button type="submit" class="btn btn-success">저장</button>
+        <div id="status" style="margin-top:14px; text-align:center;"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet_id").value = initPetId;
+    if (getAuthRole() === "hospital") {
+      document.getElementById("hospital_id").value = getCurrentUserId() || "";
+    }
+
+    let uploadedFilePath = null;
+    document.getElementById("file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const s = document.getElementById("file-status");
+      s.textContent = "파일 업로드 중...";
+      try {
+        const result = await uploadFile(`${API_BASE}/uploads/prescription-file`, file);
+        uploadedFilePath = result.file_path;
+        s.innerHTML = `<span style="color:#106b40;">업로드 완료 (${(result.size / 1024).toFixed(1)}KB)</span>`;
+      } catch (err) {
+        s.innerHTML = `<span style="color:#c0392b;">업로드 실패: ${escapeHtml(err.message)}</span>`;
+      }
+    });
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = {
+        pet_id: Number(document.getElementById("pet_id").value),
+        hospital_id: Number(document.getElementById("hospital_id").value),
+        prescribed_date: document.getElementById("prescribed_date").value,
+        medicine_name: document.getElementById("medicine_name").value.trim(),
+        dosage: document.getElementById("dosage").value.trim() || null,
+        frequency: document.getElementById("frequency").value.trim() || null,
+        duration: document.getElementById("duration").value.trim() || null,
+        instruction: document.getElementById("instruction").value.trim() || null,
+        file_path: uploadedFilePath,
+      };
+      postJson(`${API_BASE}/prescriptions/`, payload, document.getElementById("status"), () => {
+        setTimeout(() => goPage(`prescription.html?pet_id=${payload.pet_id}`), 600);
+      });
+    });
+  </script>
+</body>
+</html>

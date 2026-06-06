@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>내 반려동물 목록</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .pet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .pet-card {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .pet-photo {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #eef2f8;
+    }
+    .pet-info h3 { margin-bottom: 4px; font-size: 18px; }
+    .pet-info .meta { color: #666; font-size: 13px; line-height: 1.6; }
+    .pet-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .pet-actions a {
+      font-size: 12px;
+      padding: 5px 10px;
+      background: #eef2f8;
+      border-radius: 8px;
+      color: #333;
+    }
+    .pet-actions a:hover { background: #dde5f0; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">내 반려동물 목록</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="pet_register.html">등록</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">내 반려동물 목록</div>
+    <div class="page-desc" id="page-desc">등록된 반려동물 정보를 확인합니다.</div>
+
+    <div id="pet-list-area">
+      <div style="color:#4f7cff; font-weight:bold;">불러오는 중...</div>
+    </div>
+
+    <div style="margin-top: 20px; max-width: 220px;">
+      <a href="pet_register.html" class="btn btn-primary">반려동물 등록</a>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("user")) {}
+
+    function ageText(birthDate) {
+      if (!birthDate) return "나이 미지정";
+      const today = new Date();
+      const b = new Date(birthDate);
+      const ms = today - b;
+      const years = ms / (1000 * 60 * 60 * 24 * 365.25);
+      return `${years.toFixed(1)}살`;
+    }
+
+    async function load() {
+      const ownerId = getCurrentUserId();
+      if (!ownerId) {
+        document.getElementById("pet-list-area").innerHTML =
+          '<div style="color:#c0392b;">로그인 정보가 없습니다.</div>';
+        return;
+      }
+      try {
+        const pets = await getJson(`${API_BASE}/pets/owner/${ownerId}`);
+        if (!Array.isArray(pets) || pets.length === 0) {
+          document.getElementById("pet-list-area").innerHTML =
+            '<div style="color:#666;">아직 등록된 반려동물이 없습니다.</div>';
+          return;
+        }
+        document.getElementById("page-desc").textContent =
+          `총 ${pets.length}마리`;
+        document.getElementById("pet-list-area").innerHTML = `
+          <div class="pet-grid">
+            ${pets.map((p) => {
+              const photo = p.photo_path
+                ? `<img class="pet-photo" src="${BACKEND_ORIGIN}${p.photo_path}" alt="">`
+                : `<div class="pet-photo"></div>`;
+              return `
+                <div class="pet-card">
+                  ${photo}
+                  <div class="pet-info" style="flex:1;">
+                    <h3>${escapeHtml(p.name)} <span style="font-weight:normal; font-size:13px; color:#888;">#${p.id}</span></h3>
+                    <div class="meta">
+                      ${escapeHtml(p.species)} · ${escapeHtml(p.breed || "품종 미지정")}<br>
+                      ${ageText(p.birth_date)} · ${escapeHtml(p.gender || "성별 미지정")} · ${escapeHtml(p.weight || "체중 미지정")}
+                    </div>
+                    <div class="pet-actions">
+                      <a href="medical_records.html?pet_id=${p.id}">진료기록</a>
+                      <a href="vaccination.html?pet_id=${p.id}">예방접종</a>
+                      <a href="prescription.html?pet_id=${p.id}">처방전</a>
+                      <a href="health_log.html?pet_id=${p.id}">건강기록</a>
+                      <a href="disease_prediction.html?pet_id=${p.id}">AI 예측</a>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } catch (e) {
+        document.getElementById("pet-list-area").innerHTML =
+          `<div style="color:#c0392b;">불러오기 실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

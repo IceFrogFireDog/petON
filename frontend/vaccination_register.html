@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>예방접종 등록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">예방접종 등록</div>
+      <div class="menu">
+        <a href="vaccination.html">예방접종 조회</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">예방접종 등록</div>
+    <div class="page-desc">백신명과 접종일을 등록합니다.</div>
+
+    <div class="card auth-card large" style="max-width:700px; margin:0 auto;">
+      <form id="form">
+        <div class="input-group">
+          <label>펫 ID</label>
+          <input type="number" id="pet_id" required>
+        </div>
+        <div class="input-group">
+          <label>병원 ID</label>
+          <input type="number" id="hospital_id" required>
+        </div>
+        <div class="input-group">
+          <label>백신명</label>
+          <input type="text" id="vaccine_name" placeholder="예) 종합백신 5종, 광견병" required>
+        </div>
+        <div class="input-group">
+          <label>접종일</label>
+          <input type="date" id="vaccination_date" required>
+        </div>
+        <div class="input-group">
+          <label>다음 예방접종 예정일</label>
+          <input type="date" id="next_due_date">
+        </div>
+        <div class="input-group">
+          <label>비고</label>
+          <textarea id="note" rows="3"></textarea>
+        </div>
+        <button type="submit" class="btn btn-success">저장</button>
+        <div id="status" style="margin-top:14px; text-align:center;"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet_id").value = initPetId;
+    if (getAuthRole() === "hospital") {
+      document.getElementById("hospital_id").value = getCurrentUserId() || "";
+    }
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = {
+        pet_id: Number(document.getElementById("pet_id").value),
+        hospital_id: Number(document.getElementById("hospital_id").value),
+        vaccine_name: document.getElementById("vaccine_name").value.trim(),
+        vaccination_date: document.getElementById("vaccination_date").value,
+        next_due_date: document.getElementById("next_due_date").value || null,
+        note: document.getElementById("note").value.trim() || null,
+      };
+      postJson(`${API_BASE}/vaccinations/`, payload, document.getElementById("status"), () => {
+        setTimeout(() => goPage(`vaccination.html?pet_id=${payload.pet_id}`), 600);
+      });
+    });
+  </script>
+</body>
+</html>

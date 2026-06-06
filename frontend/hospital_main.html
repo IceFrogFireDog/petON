@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>병원 메인</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">펫 메디 헬스케어 · 병원용</div>
+      <div class="menu">
+        <a href="mypage.html">마이페이지</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title" id="welcome">병원 기능</div>
+    <div class="page-desc">환자 반려동물 검색, 진료기록 등록, 예방접종 및 처방 관리가 가능합니다.</div>
+
+    <div class="dashboard-grid">
+      <a href="patient_search.html" class="menu-box">
+        <h3>환자 반려동물 검색</h3>
+        <p>반려동물 이름 또는 보호자명으로 검색합니다.</p>
+      </a>
+
+      <a href="medical_record_register.html" class="menu-box">
+        <h3>진료기록 등록</h3>
+        <p>진단명과 진료 내용을 등록합니다.</p>
+      </a>
+
+      <a href="vaccination_register.html" class="menu-box">
+        <h3>예방접종 기록 등록</h3>
+        <p>접종 내역과 접종일을 기록합니다.</p>
+      </a>
+
+      <a href="prescription_register.html" class="menu-box">
+        <h3>처방전 등록</h3>
+        <p>처방 내용을 입력하고 파일을 첨부합니다.</p>
+      </a>
+
+      <a href="medical_record_view.html" class="menu-box">
+        <h3>의료기록 통합 조회</h3>
+        <p>진료/접종/처방/건강기록을 한 번에 조회.</p>
+      </a>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("hospital")) {}
+    (async () => {
+      try {
+        const me = await getJson(`${API_BASE}/auth/me`);
+        document.getElementById("welcome").textContent = `${me.name || "병원"} · 기능 메뉴`;
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

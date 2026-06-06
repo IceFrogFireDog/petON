@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>알림 확인</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .noti-card {
+      background: white;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .noti-card.unread { border-left: 4px solid #4f7cff; }
+    .noti-card.read { opacity: 0.7; }
+    .noti-card .title { font-weight: bold; margin-bottom: 4px; }
+    .noti-card .content { color: #555; font-size: 14px; }
+    .noti-card .type {
+      display: inline-block; padding: 3px 8px; background: #eef2f8;
+      border-radius: 999px; font-size: 11px; color: #666; margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">알림 확인</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">알림 확인 <span id="unread-badge" style="font-size:14px; color:#c0392b;"></span></div>
+    <div class="page-desc">예방접종, 복약, 재진 알림을 확인합니다.</div>
+
+    <div style="max-width:800px; margin:0 auto;" id="list">
+      <div style="color:#4f7cff; font-weight:bold;">불러오는 중...</div>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("user")) {}
+
+    async function load() {
+      const userId = getCurrentUserId();
+      if (!userId) return;
+      try {
+        const rows = await getJson(`${API_BASE}/notifications/user/${userId}`);
+        const unread = rows.filter((r) => r.is_read === "N").length;
+        document.getElementById("unread-badge").textContent = unread > 0 ? `(미읽음 ${unread})` : "";
+        const el = document.getElementById("list");
+        if (rows.length === 0) {
+          el.innerHTML = '<div style="color:#666;">받은 알림이 없습니다.</div>';
+          return;
+        }
+        el.innerHTML = rows.map((r) => `
+          <div class="noti-card ${r.is_read === 'N' ? 'unread' : 'read'}" id="noti-${r.id}">
+            <div style="flex:1;">
+              <div class="title">
+                <span class="type">${escapeHtml(r.type)}</span>
+                ${escapeHtml(r.title)}
+              </div>
+              <div class="content">${escapeHtml(r.content)}</div>
+            </div>
+            ${r.is_read === 'N' ? `<button class="btn btn-light" style="max-width:120px;" onclick="markRead(${r.id})">읽음</button>` : ''}
+          </div>
+        `).join("");
+      } catch (e) {
+        document.getElementById("list").innerHTML =
+          `<div style="color:#c0392b;">실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    async function markRead(id) {
+      try {
+        await patchJson(`${API_BASE}/notifications/${id}/read`);
+        load();
+      } catch (e) {
+        alert("읽음 처리 실패: " + e.message);
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>

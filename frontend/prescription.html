@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>처방전 / 투약 기록</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">처방전 / 투약 기록</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="prescription_register.html">등록</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">처방전 / 투약 기록 조회</div>
+    <div class="page-desc">처방 약과 복약 정보, 첨부 파일을 확인합니다.</div>
+
+    <div class="input-group" style="max-width:300px;">
+      <label>펫 ID</label>
+      <input type="number" id="pet-id">
+      <button class="btn btn-primary" id="btn-load" style="margin-top:10px;">조회</button>
+    </div>
+
+    <div id="list" style="margin-top:20px;"></div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin()) {}
+    const url = new URL(location.href);
+    const initPetId = url.searchParams.get("pet_id");
+    if (initPetId) document.getElementById("pet-id").value = initPetId;
+
+    async function load() {
+      const petId = document.getElementById("pet-id").value;
+      if (!petId) return;
+      const el = document.getElementById("list");
+      el.innerHTML = '<div style="color:#4f7cff;">불러오는 중...</div>';
+      try {
+        const rows = await getJson(`${API_BASE}/prescriptions/pet/${petId}`);
+        if (rows.length === 0) {
+          el.innerHTML = '<div style="color:#666;">등록된 처방전이 없습니다.</div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>처방일</th><th>약 이름</th><th>용량</th><th>복용 횟수</th><th>기간</th><th>설명</th><th>파일</th></tr></thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td>${formatDate(r.prescribed_date)}</td>
+                    <td>${escapeHtml(r.medicine_name)}</td>
+                    <td>${escapeHtml(r.dosage || "-")}</td>
+                    <td>${escapeHtml(r.frequency || "-")}</td>
+                    <td>${escapeHtml(r.duration || "-")}</td>
+                    <td>${escapeHtml(r.instruction || "-")}</td>
+                    <td>${r.file_path ? `<a href="${BACKEND_ORIGIN}${r.file_path}" target="_blank">📄 보기</a>` : "-"}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        el.innerHTML = `<div style="color:#c0392b;">실패: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+    document.getElementById("btn-load").addEventListener("click", load);
+    if (initPetId) load();
+  </script>
+</body>
+</html>

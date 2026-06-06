@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>환자 검색</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">환자 반려동물 검색</div>
+      <div class="menu">
+        <a href="hospital_main.html">병원 메인</a>
+        <a href="#" onclick="logout(); return false;">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">환자 반려동물 검색</div>
+    <div class="page-desc">반려동물 이름 또는 보호자명으로 검색합니다.</div>
+
+    <div class="card auth-card large" style="max-width: 900px; margin: 0 auto 30px auto;">
+      <form id="form" style="display:flex; gap:10px; align-items:end;">
+        <div class="input-group" style="flex:1; margin-bottom:0;">
+          <label>검색어</label>
+          <input type="text" id="q" placeholder="반려동물 이름 또는 보호자명">
+        </div>
+        <button type="submit" class="btn btn-success" style="max-width:140px;">검색</button>
+      </form>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script>
+    if (!requireLogin("hospital")) {}
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = document.getElementById("q").value.trim();
+      const el = document.getElementById("result");
+      if (!q) {
+        el.innerHTML = '<div style="color:#666;">검색어를 입력하세요.</div>';
+        return;
+      }
+      el.innerHTML = '<div style="color:#4f7cff;">검색 중...</div>';
+      try {
+        const rows = await getJson(`${API_BASE}/pets/search/?q=${encodeURIComponent(q)}`);
+        if (rows.length === 0) {
+          el.innerHTML = '<div style="color:#666;">검색 결과가 없습니다.</div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>펫 ID</th><th>이름</th><th>종</th><th>품종</th><th>보호자</th><th>연락처</th><th>액션</th></tr></thead>
+              <tbody>
+                ${rows.map((r) => `<tr>
+                  <td>${r.id}</td>
+                  <td>${escapeHtml(r.name)}</td>
+                  <td>${escapeHtml(r.species)}</td>
+                  <td>${escapeHtml(r.breed || "-")}</td>
+                  <td>${escapeHtml(r.owner_name)}</td>
+                  <td>${escapeHtml(r.owner_phone || "-")}</td>
+                  <td>
+                    <a href="medical_record_view.html?pet_id=${r.id}" style="margin-right:6px;">통합조회</a>
+                    <a href="medical_record_register.html?pet_id=${r.id}">진료등록</a>
+                  </td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        el.innerHTML = `<div style="color:#c0392b;">검색 실패: ${escapeHtml(e.message)}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

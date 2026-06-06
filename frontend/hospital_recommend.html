@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>증상 기반 동물병원 추천</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: white;
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06);
+    }
+    .panel h3 { margin-bottom: 14px; }
+    .small-btn {
+      display: inline-block;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #eef2f8;
+      color: #333;
+      font-weight: bold;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+    .small-btn.primary { background: #4f7cff; color: white; }
+    .small-btn.primary:hover { background: #3b67e8; }
+    textarea#symptom-text { min-height: 140px; resize: vertical; }
+    .chip {
+      display: inline-block;
+      padding: 6px 12px;
+      background: #eef2f8;
+      border-radius: 999px;
+      font-size: 13px;
+      margin: 4px 4px 0 0;
+    }
+    .chip.match { background: #dff6e8; color: #106b40; }
+    .result-card {
+      border: 1px solid #e8edf4;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .result-card h4 {
+      margin-bottom: 6px;
+      font-size: 18px;
+    }
+    .meta {
+      color: #666;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .map-links {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .map-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: bold;
+      text-decoration: none;
+      color: white;
+    }
+    .map-btn.naver { background: #03c75a; }
+    .map-btn.naver:hover { background: #02a64a; }
+    .map-btn.google { background: #4285f4; }
+    .map-btn.google:hover { background: #356ac3; }
+    .loading { color: #4f7cff; font-weight: bold; }
+    .error { color: #c0392b; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">펫 메디 헬스케어 · 병원 추천</div>
+      <div class="menu">
+        <a href="user_main.html">보호자 메인</a>
+        <a href="index.html">로그아웃</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="page-title">증상 기반 동물병원 추천</div>
+    <div class="page-desc">
+      손으로 적은 증상 메모를 업로드하거나 직접 증상을 입력하면, 적합한 진료 분야의 동물병원을 추천합니다.
+      각 병원은 네이버지도/구글지도에서 바로 위치를 확인할 수 있습니다.
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h3>1. 증상 입력</h3>
+
+        <div class="input-group">
+          <label>필기 증상 이미지 업로드 (선택)</label>
+          <input type="file" id="ocr-file" accept="image/*">
+          <div style="margin-top:10px;">
+            <button type="button" class="small-btn primary" id="btn-ocr">이미지에서 텍스트 추출</button>
+            <span id="ocr-status"></span>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>증상 텍스트 (수정 가능)</label>
+          <textarea id="symptom-text" placeholder="예) 우리 강아지가 다리를 절뚝거리고 식욕이 없어요"></textarea>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btn-recommend">병원 추천 받기</button>
+      </div>
+
+      <div class="panel">
+        <h3>2. 추천 결과</h3>
+        <div id="analysis"></div>
+        <div id="results"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8001/api/v1";
+    const $ = (id) => document.getElementById(id);
+
+    $("btn-ocr").addEventListener("click", async () => {
+      const fileInput = $("ocr-file");
+      if (!fileInput.files || fileInput.files.length === 0) {
+        $("ocr-status").innerHTML = '<span class="error">이미지를 선택해주세요.</span>';
+        return;
+      }
+      const file = fileInput.files[0];
+      const fd = new FormData();
+      fd.append("file", file);
+
+      $("ocr-status").innerHTML = '<span class="loading">텍스트 추출 중... (최초 1회는 모델 로딩으로 수십초 걸릴 수 있습니다)</span>';
+
+      try {
+        const res = await fetch(`${API_BASE}/ocr/recognize?debug=1`, {
+          method: "POST",
+          body: fd,
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const existing = $("symptom-text").value.trim();
+        $("symptom-text").value = existing
+          ? existing + "\n" + data.text
+          : data.text;
+
+        // 평균 신뢰도 계산
+        let avgConf = 0;
+        if (data.lines.length > 0) {
+          avgConf = data.lines.reduce((s, l) => s + l.confidence, 0) / data.lines.length;
+        }
+        const dbg = data.debug || {};
+        const perfText = dbg.ocr_ms != null
+          ? ` · 처리 ${dbg.ocr_ms}ms`
+          : "";
+        const lowConf = data.lines.filter((l) => l.confidence < 0.5).length;
+        const confColor = avgConf >= 0.7 ? "#106b40" : avgConf >= 0.5 ? "#a35900" : "#c0392b";
+        $("ocr-status").innerHTML = `
+          <div style="color:${confColor}; margin-top:6px;">
+            추출 완료 · ${data.lines.length}줄 · 평균 신뢰도 ${(avgConf * 100).toFixed(0)}%${perfText}
+            ${lowConf > 0 ? `<br><small>신뢰도 50% 미만 ${lowConf}줄 — 텍스트 직접 수정 권장</small>` : ""}
+          </div>
+        `;
+      } catch (e) {
+        $("ocr-status").innerHTML = `<span class="error">OCR 실패: ${e.message}</span>`;
+      }
+    });
+
+    $("btn-recommend").addEventListener("click", async () => {
+      const text = $("symptom-text").value.trim();
+      if (!text) {
+        $("results").innerHTML = '<div class="error">증상을 입력해주세요.</div>';
+        $("analysis").innerHTML = "";
+        return;
+      }
+
+      $("results").innerHTML = '<div class="loading">추천을 계산하는 중...</div>';
+      $("analysis").innerHTML = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/recommendations/hospitals`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            symptom_text: text,
+            max_results: 10,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        renderResults(data);
+      } catch (e) {
+        $("results").innerHTML = `<div class="error">추천 실패: ${e.message}</div>`;
+      }
+    });
+
+    function renderResults(data) {
+      const kw = (data.extracted_keywords || []).map(
+        (k) => `<span class="chip">${escapeHtml(k)}</span>`
+      ).join("");
+      const sp = (data.detected_specialties || []).map(
+        (s) => `<span class="chip match">${escapeHtml(s)}</span>`
+      ).join("");
+      $("analysis").innerHTML = `
+        <div style="margin-bottom:12px;">
+          <div class="meta">추출된 증상 키워드</div>
+          <div>${kw || '<span class="meta">(없음)</span>'}</div>
+        </div>
+        <div style="margin-bottom:18px;">
+          <div class="meta">추천 진료 분야</div>
+          <div>${sp || '<span class="meta">(없음)</span>'}</div>
+        </div>
+      `;
+
+      const list = data.recommendations || [];
+      if (list.length === 0) {
+        $("results").innerHTML = '<div class="meta">일치하는 동물병원이 없습니다. 증상 텍스트를 수정해보세요.</div>';
+        return;
+      }
+      $("results").innerHTML = list.map((r) => {
+        const matched = (r.matched_specialties || []).map(
+          (m) => `<span class="chip match">${escapeHtml(m)}</span>`
+        ).join("");
+        return `
+          <div class="result-card">
+            <h4>${escapeHtml(r.hospital_name)}</h4>
+            <div class="meta">
+              ${escapeHtml(r.address || "주소 미등록")}
+              · ${escapeHtml(r.phone || "전화 미등록")}
+              · 점수 ${r.match_score}
+            </div>
+            <div>${matched}</div>
+            <div class="map-links">
+              <a class="map-btn naver" href="${escapeAttr(r.naver_map_url)}" target="_blank" rel="noopener">네이버 지도에서 보기</a>
+              <a class="map-btn google" href="${escapeAttr(r.google_map_url)}" target="_blank" rel="noopener">구글 지도에서 보기</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return "";
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s);
+    }
+  </script>
+</body>
+</html>
